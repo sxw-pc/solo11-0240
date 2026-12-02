@@ -1,12 +1,13 @@
 import argparse
 import json
 from pathlib import Path
-from . import artifact, stage, recovery
+from . import artifact, stage, recovery, runtime_licenses
 from .store import open_db, report, one, rows, tx
 
 COMMANDS={f"artifact.{name}":getattr(artifact,name) for name in ["baseline","register","contract","population","proxy","plan","revoke"]}
 COMMANDS.update({f"stage.{name}":getattr(stage,name) for name in ["start","receipt","sample","decide"]})
 COMMANDS.update({f"recovery.{name}":getattr(recovery,name) for name in ["stable","choose","compensate","close","orphan","resolve_orphan"]})
+COMMANDS.update({f"license.{name}":getattr(runtime_licenses,name) for name in ["grant","bind","acquire","release","arrange","activate_deferred","settle","usage"]})
 
 def apply_command(db, name, args, request_id):
     if name not in COMMANDS:

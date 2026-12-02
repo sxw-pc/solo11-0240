@@ -1,4 +1,5 @@
 from .store import event, one, rows, tx
+from . import runtime_licenses
 
 def baseline(db, service, api, generation):
     with tx(db):
@@ -64,6 +65,8 @@ def plan(db, event_id, plan_id, service, artifact_id, start_ts, end_ts, stage_co
         if overlap:
             return event(db,event_id,"artifact.plan",data,"window_conflict:"+overlap["id"])
         db.execute("INSERT INTO plan VALUES(?,?,?,?,?,?,?,?)",(plan_id,service,artifact_id,start_ts,end_ts,b["generation"],stage_count,"locked"))
+        if runtime_licenses.product_of(db,artifact_id):
+            db.execute("INSERT INTO plan_license VALUES(?,?)",(plan_id,runtime_licenses.ledger_highwater(db)))
         return event(db,event_id,"artifact.plan",data,"locked")
 
 def revoke(db, event_id, artifact_id, seq):

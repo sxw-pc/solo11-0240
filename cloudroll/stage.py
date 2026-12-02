@@ -1,5 +1,6 @@
 from .store import one, rows, tx
 from .artifact import client_eligibility
+from . import runtime_licenses
 
 def start(db, stage_id, plan_id, members, start_ts, end_ts, max_fail=0, ordinal=1):
     with tx(db):
@@ -28,6 +29,9 @@ def start(db, stage_id, plan_id, members, start_ts, end_ts, max_fail=0, ordinal=
                 return "previous_stage_not_passed"
         if one(db,"SELECT id FROM stage WHERE id=?",(stage_id,)):
             return "already_started"
+        license_code=runtime_licenses.ensure_stage_seats(db,plan,stage_id,members)
+        if license_code:
+            return license_code
         db.execute("INSERT INTO stage VALUES(?,?,?,?,?,?,?)",(stage_id,plan_id,ordinal,start_ts,end_ts,max_fail,"running"))
         for member in members:
             db.execute("INSERT INTO member VALUES(?,?,?)",(stage_id,member["replica"],member["generation"]))

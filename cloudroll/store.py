@@ -20,6 +20,15 @@ CREATE TABLE IF NOT EXISTS compensation(id TEXT PRIMARY KEY,case_id TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS orphan(id TEXT PRIMARY KEY,service TEXT NOT NULL,digest TEXT NOT NULL,generation INTEGER NOT NULL,status TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,kind TEXT NOT NULL,payload TEXT NOT NULL,verdict TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS command_events(seq INTEGER PRIMARY KEY AUTOINCREMENT,request_id TEXT NOT NULL UNIQUE,kind TEXT NOT NULL,payload TEXT NOT NULL,result TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS license_pool(id TEXT PRIMARY KEY,product TEXT NOT NULL,region TEXT NOT NULL,entity TEXT NOT NULL,kind TEXT NOT NULL,seats INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS artifact_license(artifact_id TEXT PRIMARY KEY,product TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS seat_lease(id TEXT PRIMARY KEY,replica TEXT NOT NULL,artifact_id TEXT NOT NULL,product TEXT NOT NULL,region TEXT NOT NULL,entity TEXT NOT NULL,pool_id TEXT NOT NULL,source TEXT NOT NULL,status TEXT NOT NULL,stop_requested INTEGER NOT NULL DEFAULT 0,proof TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS seat_lease_one_held ON seat_lease(replica,artifact_id) WHERE status='held';
+CREATE TABLE IF NOT EXISTS license_ledger(seq INTEGER PRIMARY KEY AUTOINCREMENT,lease_id TEXT NOT NULL,action TEXT NOT NULL,pool_id TEXT,replica TEXT NOT NULL,artifact_id TEXT NOT NULL,detail TEXT);
+CREATE TABLE IF NOT EXISTS plan_license(plan_id TEXT PRIMARY KEY,ledger_seq INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS arrangement(id TEXT PRIMARY KEY,plan_id TEXT NOT NULL,payload TEXT NOT NULL,result TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS deferred_stage(id TEXT PRIMARY KEY,plan_id TEXT NOT NULL,replica TEXT NOT NULL,region TEXT NOT NULL,entity TEXT NOT NULL,artifact_id TEXT NOT NULL,reason TEXT NOT NULL,status TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS license_settlement(id TEXT PRIMARY KEY,product TEXT NOT NULL,ledger_seq INTEGER NOT NULL);
 """
 
 def open_db(path):
@@ -64,5 +73,5 @@ def event(db, ident, kind, data, verdict):
     return verdict
 
 def report(db):
-    names=["artifact","baseline","plan","clients","client_contract","proxy_commitment","stage","member","receipt","sample","stable","stable_history","recovery","compensation","orphan","events"]
+    names=["artifact","baseline","plan","clients","client_contract","proxy_commitment","stage","member","receipt","sample","stable","stable_history","recovery","compensation","orphan","events","license_pool","artifact_license","seat_lease","license_ledger","plan_license","arrangement","deferred_stage","license_settlement"]
     return {name:rows(db,"SELECT * FROM "+name) for name in names}

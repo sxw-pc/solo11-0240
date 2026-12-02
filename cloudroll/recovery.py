@@ -1,4 +1,5 @@
 from .store import one, rows, tx
+from . import runtime_licenses
 
 def stable(db, service, artifact_id, api, generation):
     with tx(db):
@@ -41,7 +42,7 @@ def choose(db, case_id):
         db.execute("UPDATE recovery SET target_artifact=?,status='compensating' WHERE id=?",(target["artifact_id"],case_id))
         return target["artifact_id"]
 
-def compensate(db, receipt_id, case_id, replica, generation, digest):
+def compensate(db, receipt_id, case_id, replica, generation, digest, region="default", entity="operator"):
     with tx(db):
         case=one(db,"SELECT * FROM recovery WHERE id=?",(case_id,))
         if not case or case["status"] not in ("compensating","open"):
@@ -54,6 +55,10 @@ def compensate(db, receipt_id, case_id, replica, generation, digest):
             return "wrong_member_generation"
         if one(db,"SELECT id FROM compensation WHERE id=? OR (case_id=? AND replica=?)",(receipt_id,case_id,replica)):
             return "duplicate"
+        license_code=runtime_licenses.ensure_seat(db,replica,case["target_artifact"],region,entity,
+                                                  "recovery:"+case_id)
+        if license_code:
+            return license_code
         db.execute("INSERT INTO compensation VALUES(?,?,?,?,?)",(receipt_id,case_id,replica,generation,digest))
         return "recorded"
 
@@ -79,7 +84,7 @@ def close(db, case_id):
                    (plan["service"],case["target_artifact"],generation))
         return "closed"
 
-def orphan(db, orphan_id, service, digest, generation):
+def orphan(db, orphan_id, service, digest, generation, region="default", entity="operator"):
     with tx(db):
         previous=one(db,"SELECT * FROM orphan WHERE id=?",(orphan_id,))
         if previous:
@@ -90,6 +95,12 @@ def orphan(db, orphan_id, service, digest, generation):
                           "JOIN plan p ON p.id=s.plan_id WHERE p.service=? AND s.status='failed' "
                           "AND m.replica=? LIMIT 1",(service,orphan_id))
         status="adopted" if target and target["digest"]==digest and generation>0 and not failed_member else "quarantined"
+        bound=runtime_licenses.artifact_for_digest(db,digest)
+        if bound:
+            license_code=runtime_licenses.ensure_seat(db,orphan_id,bound,region,entity,
+                                                      "orphan:"+orphan_id,lease_id="orphan:"+orphan_id)
+            if license_code:
+                status="quarantined"
         db.execute("INSERT INTO orphan VALUES(?,?,?,?,?)",(orphan_id,service,digest,generation,status))
         return status
 
